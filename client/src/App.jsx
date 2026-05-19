@@ -12,6 +12,15 @@ function App() {
     return raw ? JSON.parse(raw) : null;
   });
   const [user, setUser] = useState(null);
+  const [runs, setRuns] = useState([]);
+  const [runsLoading, setRunsLoading] = useState(false);
+  const [runError, setRunError] = useState("");
+  const [runForm, setRunForm] = useState({
+    date: "",
+    distanceKm: "",
+    durationMin: "",
+    notes: "",
+  });
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
 
@@ -89,6 +98,73 @@ function App() {
     setUser(null);
     setError("");
     setMode("login");
+    setRuns([]);
+  };
+
+  useEffect(() => {
+    const loadRuns = async () => {
+      if (!accessToken || !user) {
+        setRuns([]);
+        return;
+      }
+
+      setRunsLoading(true);
+      setRunError("");
+
+      try {
+        const data = await apiRequest("/runs", {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        });
+        setRuns(data.runs || []);
+      } catch (err) {
+        setRunError(err.message);
+      } finally {
+        setRunsLoading(false);
+      }
+    };
+
+    loadRuns();
+  }, [accessToken, user]);
+
+  const handleRunFormChange = (event) => {
+    const { name, value } = event.target;
+    setRunForm((current) => ({ ...current, [name]: value }));
+  };
+
+  const handleCreateRun = async (event) => {
+    event.preventDefault();
+    setRunError("");
+
+    try {
+      const data = await apiRequest("/runs", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(runForm),
+      });
+      setRuns((current) => [data.run, ...current]);
+      setRunForm({ date: "", distanceKm: "", durationMin: "", notes: "" });
+    } catch (err) {
+      setRunError(err.message);
+    }
+  };
+
+  const handleDeleteRun = async (runId) => {
+    setRunError("");
+    try {
+      await apiRequest(`/runs/${runId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      });
+      setRuns((current) => current.filter((run) => run.id !== runId));
+    } catch (err) {
+      setRunError(err.message);
+    }
   };
 
   if (user) {
@@ -106,8 +182,87 @@ function App() {
         </header>
 
         <section className="panel">
-          <h2>Tracker dashboard coming next</h2>
-          <p>Your run CRUD interface will appear here in the next step.</p>
+          <h2>Run Tracker</h2>
+          <form className="run-form" onSubmit={handleCreateRun}>
+            <label>
+              Date
+              <input
+                type="date"
+                name="date"
+                value={runForm.date}
+                onChange={handleRunFormChange}
+                required
+              />
+            </label>
+
+            <label>
+              Distance (km)
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                name="distanceKm"
+                value={runForm.distanceKm}
+                onChange={handleRunFormChange}
+                required
+              />
+            </label>
+
+            <label>
+              Duration (min)
+              <input
+                type="number"
+                step="1"
+                min="1"
+                name="durationMin"
+                value={runForm.durationMin}
+                onChange={handleRunFormChange}
+                required
+              />
+            </label>
+
+            <label className="wide">
+              Notes
+              <input
+                type="text"
+                name="notes"
+                value={runForm.notes}
+                onChange={handleRunFormChange}
+                placeholder="Easy pace, intervals, hills..."
+              />
+            </label>
+
+            <button type="submit" className="wide">
+              Add Run
+            </button>
+          </form>
+
+          {runError ? <p className="error-text">{runError}</p> : null}
+
+          <div className="run-list">
+            {runsLoading ? <p>Loading runs...</p> : null}
+            {!runsLoading && runs.length === 0 ? (
+              <p>No runs yet. Add your first run above.</p>
+            ) : null}
+            {runs.map((run) => (
+              <article key={run.id} className="run-row">
+                <div>
+                  <strong>{run.date}</strong>
+                  <p>
+                    {run.distance_km} km in {run.duration_min} min
+                  </p>
+                  {run.notes ? <p>{run.notes}</p> : null}
+                </div>
+                <button
+                  type="button"
+                  className="ghost-btn"
+                  onClick={() => handleDeleteRun(run.id)}
+                >
+                  Delete
+                </button>
+              </article>
+            ))}
+          </div>
         </section>
       </main>
     );
