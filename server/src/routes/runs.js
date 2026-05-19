@@ -21,7 +21,15 @@ runsRouter.get("/", async (req, res) => {
 });
 
 runsRouter.post("/", async (req, res) => {
-  const { date, distanceKm, durationMin, notes } = req.body;
+  const body = req.body || {};
+  const { date, distanceKm, durationMin, notes } = body;
+
+  if (!req.body) {
+    return res.status(400).json({
+      error:
+        "Missing JSON body. Send Content-Type: application/json with date, distanceKm, and durationMin.",
+    });
+  }
 
   if (!date || !distanceKm || !durationMin) {
     return res
