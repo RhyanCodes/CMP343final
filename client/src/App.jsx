@@ -15,6 +15,7 @@ function App() {
   const [runs, setRuns] = useState([]);
   const [runsLoading, setRunsLoading] = useState(false);
   const [runError, setRunError] = useState("");
+  const [isTransitioning, setIsTransitioning] = useState(false);
   const [runForm, setRunForm] = useState({
     date: "",
     distanceKm: "",
@@ -25,6 +26,18 @@ function App() {
   const [error, setError] = useState("");
 
   const accessToken = session?.access_token;
+
+  useEffect(() => {
+    if (!user || !isTransitioning) {
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => {
+      setIsTransitioning(false);
+    }, 2200);
+
+    return () => window.clearTimeout(timer);
+  }, [isTransitioning, user]);
 
   useEffect(() => {
     const syncUser = async () => {
@@ -78,6 +91,7 @@ function App() {
         localStorage.setItem(SESSION_KEY, JSON.stringify(result.session));
         setSession(result.session);
         setUser(result.user || null);
+        setIsTransitioning(true);
       }
 
       if (!result.session) {
@@ -168,6 +182,26 @@ function App() {
   };
 
   if (user) {
+    if (isTransitioning) {
+      return (
+        <main className="transition-shell">
+          <section className="runner-stage fade-out">
+            <p className="kicker">RunTrack</p>
+            <h1>Warm up...</h1>
+            <div className="track-line" />
+            <div className="runner" aria-hidden="true">
+              <span className="head" />
+              <span className="body" />
+              <span className="arm arm-front" />
+              <span className="arm arm-back" />
+              <span className="leg leg-front" />
+              <span className="leg leg-back" />
+            </div>
+          </section>
+        </main>
+      );
+    }
+
     return (
       <main className="app-shell">
         <header className="app-header">
@@ -271,6 +305,18 @@ function App() {
   return (
     <main className="auth-shell">
       <section className="panel auth-panel">
+        <div className="runner-stage mini-stage" aria-hidden="true">
+          <div className="track-line" />
+          <div className="runner">
+            <span className="head" />
+            <span className="body" />
+            <span className="arm arm-front" />
+            <span className="arm arm-back" />
+            <span className="leg leg-front" />
+            <span className="leg leg-back" />
+          </div>
+        </div>
+
         <p className="kicker">RunTrack</p>
         <h1>{title}</h1>
 
