@@ -1,122 +1,176 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { useEffect, useMemo, useState } from "react";
+import { apiRequest } from "./lib/api";
+import "./App.css";
+
+const SESSION_KEY = "runtrack_session";
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [mode, setMode] = useState("login");
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [session, setSession] = useState(() => {
+    const raw = localStorage.getItem(SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  });
+  const [user, setUser] = useState(null);
+  const [status, setStatus] = useState("idle");
+  const [error, setError] = useState("");
+
+  const accessToken = session?.access_token;
+
+  useEffect(() => {
+    const syncUser = async () => {
+      if (!accessToken) {
+        setUser(null);
+        return;
+      }
+
+      try {
+        const data = await apiRequest("/auth/me", {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        });
+        setUser(data.user);
+      } catch (_err) {
+        localStorage.removeItem(SESSION_KEY);
+        setSession(null);
+        setUser(null);
+      }
+    };
+
+    syncUser();
+  }, [accessToken]);
+
+  const title = useMemo(() => {
+    if (user) {
+      return "Welcome back";
+    }
+    return mode === "login" ? "Log in to RunTrack" : "Create your RunTrack account";
+  }, [mode, user]);
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setStatus("loading");
+    setError("");
+
+    try {
+      const endpoint = mode === "login" ? "/auth/login" : "/auth/signup";
+      const result = await apiRequest(endpoint, {
+        method: "POST",
+        body: JSON.stringify(form),
+      });
+
+      if (result.session) {
+        localStorage.setItem(SESSION_KEY, JSON.stringify(result.session));
+        setSession(result.session);
+        setUser(result.user || null);
+      }
+
+      if (!result.session) {
+        setError("Check your email inbox to confirm signup, then log in.");
+      }
+
+      setForm({ email: form.email, password: "" });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setStatus("idle");
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem(SESSION_KEY);
+    setSession(null);
+    setUser(null);
+    setError("");
+    setMode("login");
+  };
+
+  if (user) {
+    return (
+      <main className="app-shell">
+        <header className="app-header">
+          <div>
+            <p className="kicker">RunTrack</p>
+            <h1>{title}</h1>
+            <p>Signed in as {user.email}</p>
+          </div>
+          <button type="button" onClick={handleLogout} className="ghost-btn">
+            Logout
+          </button>
+        </header>
+
+        <section className="panel">
+          <h2>Tracker dashboard coming next</h2>
+          <p>Your run CRUD interface will appear here in the next step.</p>
+        </section>
+      </main>
+    );
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
+    <main className="auth-shell">
+      <section className="panel auth-panel">
+        <p className="kicker">RunTrack</p>
+        <h1>{title}</h1>
+
+        <form onSubmit={handleSubmit} className="auth-form">
+          <label>
+            Email
+            <input
+              type="email"
+              name="email"
+              autoComplete="email"
+              value={form.email}
+              onChange={handleChange}
+              required
+            />
+          </label>
+
+          <label>
+            Password
+            <input
+              type="password"
+              name="password"
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              value={form.password}
+              onChange={handleChange}
+              minLength={6}
+              required
+            />
+          </label>
+
+          {error ? <p className="error-text">{error}</p> : null}
+
+          <button type="submit" disabled={status === "loading"}>
+            {status === "loading"
+              ? "Working..."
+              : mode === "login"
+                ? "Log in"
+                : "Create account"}
+          </button>
+        </form>
+
         <button
           type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+          className="link-btn"
+          onClick={() => {
+            setMode((current) => (current === "login" ? "signup" : "login"));
+            setError("");
+          }}
         >
-          Count is {count}
+          {mode === "login"
+            ? "Need an account? Sign up"
+            : "Already have an account? Log in"}
         </button>
       </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+    </main>
+  );
 }
 
-export default App
+export default App;
