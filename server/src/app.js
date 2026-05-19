@@ -18,4 +18,11 @@ app.use("/api", healthRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/runs", runsRouter);
 
+app.use((err, _req, res, _next) => {
+  console.error("Unhandled server error:", err);
+  return res.status(500).json({
+    error: err?.message || "Internal server error",
+  });
+});
+
 export default app;

@@ -13,10 +13,21 @@ export async function apiRequest(path, options = {}) {
     return null;
   }
 
-  const payload = await response.json();
+  const contentType = response.headers.get("content-type") || "";
+  const isJson = contentType.includes("application/json");
+  const payload = isJson ? await response.json() : await response.text();
 
   if (!response.ok) {
-    throw new Error(payload.error || "Request failed");
+    if (isJson) {
+      throw new Error(payload.error || "Request failed");
+    }
+
+    const fallbackMessage =
+      typeof payload === "string" && payload.trim().length > 0
+        ? payload.slice(0, 180)
+        : response.statusText || "Request failed";
+
+    throw new Error(`HTTP ${response.status}: ${fallbackMessage}`);
   }
 
   return payload;
